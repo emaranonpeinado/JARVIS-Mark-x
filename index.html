@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>J.A.R.V.I.S.</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+
+body{
+background:black;
+color:cyan;
+font-family:Arial;
+height:100vh;
+overflow:hidden;
+}
+
+body::before{
+content:'';
+position:fixed;
+inset:0;
+background:
+linear-gradient(rgba(0,255,255,.05) 1px,transparent 1px),
+linear-gradient(90deg,rgba(0,255,255,.05) 1px,transparent 1px);
+background-size:35px 35px;
+}
+
+h1{
+text-align:center;
+color:orange;
+margin-top:10px;
+text-shadow:0 0 20px red;
+}
+
+#reactor{
+width:220px;
+height:220px;
+margin:20px auto;
+border:8px solid cyan;
+border-radius:50%;
+position:relative;
+box-shadow:0 0 40px cyan;
+animation:pulse 2s infinite;
+}
+
+#reactor::before{
+content:'';
+position:absolute;
+inset:20px;
+border:5px dashed white;
+border-radius:50%;
+animation:spin 8s linear infinite;
+}
+
+#reactor::after{
+content:'';
+position:absolute;
+inset:60px;
+border-radius:50%;
+background:radial-gradient(circle,#fff,#9ff,#00ffff,transparent);
+box-shadow:0 0 80px cyan;
+}
+
+.talking{animation:pulse .5s infinite}
+
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+@keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+
+#chat{
+position:absolute;
+left:20px;
+top:120px;
+width:30%;
+height:50%;
+border:1px solid cyan;
+border-radius:12px;
+padding:20px;
+overflow:auto;
+background:rgba(0,0,0,.6);
+}
+
+#respuesta{
+position:absolute;
+right:20px;
+top:120px;
+width:60%;
+height:50%;
+border:1px solid cyan;
+border-radius:12px;
+padding:20px;
+overflow:auto;
+background:rgba(0,0,0,.6);
+color:white;
+}
+
+#inputBar{
+position:absolute;
+bottom:20px;
+left:50%;
+transform:translateX(-50%);
+width:90%;
+display:flex;
+gap:10px;
+}
+
+#txt{
+flex:1;
+padding:18px;
+font-size:20px;
+background:black;
+color:cyan;
+border:1px solid cyan;
+border-radius:12px;
+}
+
+button{
+padding:18px;
+border:none;
+border-radius:12px;
+background:cyan;
+cursor:pointer;
+font-size:18px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>J.A.R.V.I.S.</h1>
+
+<div id="reactor"></div>
+
+<div id="chat">Sistema iniciado, señor.<br></div>
+<div id="respuesta">Esperando orden...</div>
+
+<div id="inputBar">
+<button onclick="escuchar()">🎙️</button>
+<input id="txt" placeholder="Escriba su orden...">
+<button onclick="enviar()">Enviar</button>
+</div>
+
+<script>
+
+const chat=document.getElementById("chat");
+const respuesta=document.getElementById("respuesta");
+const txt=document.getElementById("txt");
+const reactor=document.getElementById("reactor");
+
+/* ================= MEMORIA ================= */
+let memory = JSON.parse(localStorage.getItem("jarvis_memory") || "{}");
+
+function saveMemory(){
+localStorage.setItem("jarvis_memory", JSON.stringify(memory));
+}
+
+/* ================= VOZ ================= */
+function hablar(t){
+reactor.classList.add("talking");
+let v=new SpeechSynthesisUtterance(t);
+v.lang="es-ES";
+v.onend=()=>reactor.classList.remove("talking");
+speechSynthesis.cancel();
+speechSynthesis.speak(v);
+}
+
+/* ================= DB ================= */
+const DB={
+"michael jackson":"Rey del pop.",
+"jackie chan":"Actor y artista marcial.",
+"lionel messi":"Futbolista argentino.",
+"cristiano ronaldo":"Futbolista portugués.",
+"shakira":"Cantante colombiana.",
+"elon musk":"Empresario de Tesla y SpaceX.",
+"bill gates":"Fundador de Microsoft.",
+"steve jobs":"Fundador de Apple.",
+"albert einstein":"Científico de la relatividad.",
+"isaac newton":"Leyes del movimiento.",
+"napoleon":"Emperador francés.",
+"barack obama":"Ex presidente de USA.",
+"donald trump":"Ex presidente de USA.",
+"taylor swift":"Cantante estadounidense.",
+"bad bunny":"Cantante puertorriqueño.",
+"tony stark":"Iron Man.",
+"iron man":"Tony Stark.",
+"nasa":"Agencia espacial de USA.",
+"google":"Motor de búsqueda.",
+"apple":"Empresa tecnológica.",
+"colombia":"País en Sudamérica.",
+"jarvis":"Asistente activo."
+};
+
+/* ================= AKINATOR ================= */
+let akinator=false;
+let step=0;
+let question="";
+let score={};
+
+const chars=[
+{name:"shakira",t:{musica:true,colombia:true,femenino:true}},
+{name:"karol g",t:{musica:true,colombia:true,femenino:true}},
+{name:"taylor swift",t:{musica:true,usa:true,femenino:true}},
+{name:"beyoncé",t:{musica:true,usa:true,femenino:true}},
+{name:"rihanna",t:{musica:true,caribe:true,femenino:true}},
+{name:"bad bunny",t:{musica:true,puerto:true,masculino:true}},
+{name:"j balvin",t:{musica:true,colombia:true,masculino:true}},
+{name:"dua lipa",t:{musica:true,europa:true,femenino:true}},
+{name:"ed sheeran",t:{musica:true,europa:true,masculino:true}},
+{name:"ariana grande",t:{musica:true,usa:true,femenino:true}},
+
+{name:"leonardo dicaprio",t:{cine:true,usa:true,masculino:true}},
+{name:"brad pitt",t:{cine:true,usa:true,masculino:true}},
+{name:"zendaya",t:{cine:true,usa:true,femenino:true}},
+{name:"timothée chalamet",t:{cine:true,europa:true,masculino:true}},
+{name:"ryan gosling",t:{cine:true,canada:true,masculino:true}},
+{name:"dwayne johnson",t:{cine:true,usa:true,masculino:true}},
+{name:"scarlett johansson",t:{cine:true,usa:true,femenino:true}},
+{name:"margot robbie",t:{cine:true,australia:true,femenino:true}},
+{name:"keanu reeves",t:{cine:true,canada:true,masculino:true}},
+{name:"pedro pascal",t:{cine:true,chile:true,masculino:true}},
+
+{name:"lionel messi",t:{deporte:true,argentina:true,masculino:true}},
+{name:"cristiano ronaldo",t:{deporte:true,portugal:true,masculino:true}},
+{name:"lebron james",t:{deporte:true,usa:true,masculino:true}},
+{name:"stephen curry",t:{deporte:true,usa:true,masculino:true}},
+{name:"lewis hamilton",t:{deporte:true,europa:true,masculino:true}},
+{name:"rafael nadal",t:{deporte:true,europa:true,masculino:true}},
+{name:"novak djokovic",t:{deporte:true,europa:true,masculino:true}},
+{name:"simone biles",t:{deporte:true,usa:true,femenino:true}},
+{name:"kylian mbappé",t:{deporte:true,francia:true,masculino:true}},
+{name:"patrick mahomes",t:{deporte:true,usa:true,masculino:true}},
+
+{name:"mrbeast",t:{internet:true,usa:true,masculino:true}},
+{name:"juanda",t:{internet:true,colombia:true,masculino:true}},
+{name:"luisito comunica",t:{internet:true,mexico:true,masculino:true}},
+{name:"ibai llanos",t:{internet:true,europa:true,masculino:true}},
+{name:"charli d'amelio",t:{internet:true,usa:true,femenino:true}},
+{name:"khaby lame",t:{internet:true,europa:true,masculino:true}},
+{name:"auronplay",t:{internet:true,europa:true,masculino:true}},
+{name:"yeferson cossio",t:{internet:true,colombia:true,masculino:true}},
+{name:"kimberly loaiza",t:{internet:true,mexico:true,femenino:true}},
+{name:"juan guarnizo",t:{internet:true,colombia:true,masculino:true}},
+
+{name:"elon musk",t:{negocio:true,usa:true,masculino:true}},
+{name:"mark zuckerberg",t:{negocio:true,usa:true,masculino:true}},
+{name:"jeff bezos",t:{negocio:true,usa:true,masculino:true}},
+{name:"bill gates",t:{negocio:true,usa:true,masculino:true}},
+{name:"oprah winfrey",t:{negocio:true,usa:true,femenino:true}},
+{name:"kim kardashian",t:{negocio:true,usa:true,femenino:true}},
+{name:"kylie jenner",t:{negocio:true,usa:true,femenino:true}},
+{name:"tim cook",t:{negocio:true,usa:true,masculino:true}},
+{name:"steven spielberg",t:{cine:true,usa:true,masculino:true}}
+];
+
+function startAkinator(){
+akinator=true;
+step=0;
+score={};
+chars.forEach(c=>score[c.name]=0);
+hablar("Modo Akinator activado.");
+return ask();
+}
+
+function ask(){
+const q=[
+"¿Es mujer?",
+"¿Es música?",
+"¿Es deporte?",
+"¿Es cine?",
+"¿Es creador de contenido?",
+"¿Es empresario?",
+"¿Es de USA?",
+"¿Es latino?"
+];
+
+if(step>=q.length){
+return finish();
+}
+
+question=q[step++];
+hablar(question);
+return question;
+}
+
+function process(ans){
+let yes=ans.includes("si");
+
+chars.forEach(c=>{
+let t=c.t;
+
+switch(question){
+case "¿Es mujer?": if((t.femenino||false)===yes) score[c.name]+=2; break;
+case "¿Es música?": if((t.musica||false)===yes) score[c.name]+=2; break;
+case "¿Es deporte?": if((t.deporte||false)===yes) score[c.name]+=2; break;
+case "¿Es cine?": if((t.cine||false)===yes) score[c.name]+=2; break;
+case "¿Es creador de contenido?": if((t.internet||false)===yes) score[c.name]+=2; break;
+case "¿Es empresario?": if((t.negocio||false)===yes) score[c.name]+=2; break;
+case "¿Es de USA?": if((t.usa||false)===yes) score[c.name]+=2; break;
+case "¿Es latino?":
+if((t.colombia||t.mexico||t.argentina||t.puerto)&&yes)
+score[c.name]+=2;
+break;
+}
+});
+
+return ask();
+}
+
+function finish(){
+let best="",max=-1;
+for(let c in score){
+if(score[c]>max){max=score[c];best=c;}
+}
+
+akinator=false;
+let r="Creo que estás pensando en: "+best;
+
+hablar(r);
+return r;
+}
+
+/* ================= WEB ================= */
+function web(q){
+window.open("https://www.google.com/search?q="+encodeURIComponent(q),"_blank");
+return "Buscando "+q;
+}
+
+/* ================= CORE ================= */
+function responder(t){
+
+t=t.toLowerCase();
+
+/* Akinator */
+if(t.includes("akinator")) return startAkinator();
+if(akinator) return process(t);
+
+/* memoria */
+if(memory[t]) return memory[t];
+
+/* aprender */
+if(t.startsWith("recuerda que")){
+let d=t.replace("recuerda que","").split(" es ");
+if(d.length==2){
+memory[d[0]]=d[1];
+saveMemory();
+return "Guardado.";
+}
+}
+
+/* web */
+if(t.includes("busca")) return web(t.replace("busca",""));
+
+/* DB */
+for(let k in DB){
+if(t.includes(k)) return DB[k];
+}
+
+return "No registrado.";
+}
+
+/* ================= EXEC ================= */
+function ejecutar(t){
+chat.innerHTML+="Tú: "+t+"<br>";
+let r=responder(t);
+chat.innerHTML+="JARVIS: "+r+"<br>";
+respuesta.innerHTML="<h2>"+r+"</h2>";
+hablar(r);
+}
+
+/* ================= INPUT ================= */
+function enviar(){
+let t=txt.value.trim();
+if(!t)return;
+ejecutar(t);
+txt.value="";
+}
+
+txt.addEventListener("keydown",e=>{
+if(e.key==="Enter")enviar();
+});
+
+/* ================= VOZ ================= */
+function escuchar(){
+let SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=new SR();
+rec.lang="es-ES";
+rec.onresult=e=>ejecutar(e.results[0][0].transcript);
+rec.start();
+}
+
+</script>
+
+</body>
+</html>
